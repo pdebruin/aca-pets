@@ -1,0 +1,18 @@
+== Resource group aca-store
+== Service Bus sb-store-c5740c
+== Cosmos DB cosmos-store-c5740c
+== Container Apps environment cae-store-c5740c
+WARNING: Additional flags were passed along with --yaml. These flags will be ignored, and the configuration defined in the yaml will be used instead
+Container app created. Access your app at https://order-service.internal.kindwave-b98703e0.westeurope.azurecontainerapps.io/
+
+== App order-service applied
+WARNING: Additional flags were passed along with --yaml. These flags will be ignored, and the configuration defined in the yaml will be used instead
+Container app created. Access your app at https://makeline-service.internal.kindwave-b98703e0.westeurope.azurecontainerapps.io/
+
+== App makeline-service applied
+WARNING: Additional flags were passed along with --yaml. These flags will be ignored, and the configuration defined in the yaml will be used instead
+Container app created. Access your app at https://product-service.internal.kindwave-b98703e0.westeurope.azurecontainerapps.io/
+
+== App product-service applied
+WARNING: Additional flags were passed along with --yaml. These flags will be ignored, and the configuration defined in the yaml will be used instead
+ERROR: Bad Request({"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"$":["The JSON value could not be converted to System.Boolean. Path: $ | LineNumber: 0 | BytePositionInLine: 4."]},"traceId":"00-95866b0cfb45dcc6ff21150781352cae-b8699e038d7c1179-01"})

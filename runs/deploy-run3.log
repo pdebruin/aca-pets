@@ -1,0 +1,5 @@
+== Resource group aca-store
+== Service Bus sb-store-c5740c
+== Cosmos DB cosmos-store-c5740c
+== Container Apps environment cae-store-c5740c
+ERROR: Bad Request({"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"$":["The JSON value could not be converted to System.Boolean. Path: $ | LineNumber: 0 | BytePositionInLine: 4."]},"traceId":"00-a0a9f5a6a91be489fcb00c683db87d4f-a7406fa9db71d5a7-01"})

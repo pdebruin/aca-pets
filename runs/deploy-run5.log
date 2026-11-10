@@ -1,0 +1,15 @@
+== Resource group aca-store
+== Service Bus sb-store-c5740c
+== Cosmos DB cosmos-store-c5740c
+== Container Apps environment cae-store-c5740c
+== App order-service Succeeded
+== App makeline-service Succeeded
+== App product-service Succeeded
+== App store-front Succeeded
+== App store-admin Succeeded
+== App virtual-customer Succeeded
+== App virtual-worker Succeeded
+== Role assignments
+== Endpoints
+store-front: https://store-front.kindwave-b98703e0.westeurope.azurecontainerapps.io
+store-admin: https://store-admin.kindwave-b98703e0.westeurope.azurecontainerapps.io

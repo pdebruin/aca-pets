@@ -2,9 +2,26 @@
 
 ## Goal
 
-Test the claim that the average developer shouldn't have to deal with networking and storage details at the AKS level. The workload is the AKS Store Demo as defined in aca-store.yaml. The focus is the developer workflow: run locally, then integrate in a central dev/test environment on Container Apps.
+Test the claim that the average developer shouldn't have to deal with networking and storage details at the AKS level. The workload is the AKS Store Demo: aca-store.yaml for AKS, deploy.sh for Container Apps. The focus is the developer workflow: run locally, then integrate in a central dev/test environment.
 
-Conclusion: the claim holds for this workload once the queue and database are managed services. What remains for the developer is identity, plus service URLs that lose their ports.
+Conclusion: the claim holds for this workload, with one exception. On Container Apps the developer deals with apps, ingress and identity, and never with nodes, pods, DNS or load balancers. The exception is service ports: the front end images call backends on `service:port`, which needs an extra port mapping per backend. Updating the images to call `http://<service>` removes it.
+
+## Developer view: AKS vs Container Apps
+
+The two deployments differ in two ways at once: the platform, and the backends (self-hosted RabbitMQ and DocumentDB on AKS, Service Bus and Cosmos DB on Container Apps). The demo's own AKS path with managed backends is noted where it differs.
+
+| Concern | AKS (aca-store.yaml) | Container Apps (deploy.sh) |
+|---|---|---|
+| What the developer writes | 19 Kubernetes objects in 602 lines: 7 Deployments, 2 StatefulSets, 7 Services, 2 Secrets, 1 ConfigMap | 7 app specs plus az commands for the backends, 226 lines |
+| Platform visible to the developer | 3 nodes, 27 node agents, 19 system pods next to 9 store pods | One environment |
+| Queue and database | RabbitMQ and DocumentDB run as pods, with username and password in Secrets and env vars | Service Bus and Cosmos DB, no credentials |
+| Identity | Not used. The demo's AKS path with managed backends uses one user-assigned identity with workload identity, set through Helm values | One line per app: `identity: type: SystemAssigned`, plus role assignments |
+| Calling another service | ClusterIP Service per backend, `http://<service>:<port>` | Built-in DNS, `http://<app>`. Keeping `:<port>` needs an extra port mapping |
+| Public endpoint | LoadBalancer Service per front end | External ingress, HTTPS FQDN with TLS terminated by the platform |
+| Health probes | HTTP, TCP and exec | HTTP and TCP only |
+| Sizing | Requests from 1m CPU and 1Mi memory | Fixed combinations, smallest 0.25 cores and 0.5Gi |
+| Startup ordering | Init container waits for RabbitMQ | Not needed: managed backends are up before the apps |
+| Storage | No volumes | No volumes |
 
 ## Current state on AKS
 
@@ -12,7 +29,7 @@ Workload (aca-store.yaml):
 
 - Backends: DocumentDB (MongoDB-compatible) and RabbitMQ, each a single-replica StatefulSet without volume claims.
 - Services: order-service, makeline-service, product-service.
-- Frontends: store-front and store-admin, each behind a LoadBalancer Service.
+- Front ends: store-front and store-admin, each behind a LoadBalancer Service.
 - Load generators: virtual-customer and virtual-worker.
 
 Cluster footprint (aks-inspector screenshot, Node view):
@@ -25,21 +42,27 @@ Cluster footprint (aks-inspector screenshot, Node view):
 
 ### Resources
 
-- A Container Apps environment of the standard (workload profiles) type, without a virtual network, plus a Log Analytics workspace.
+- A Container Apps environment of the workload profiles type, without a virtual network, plus a Log Analytics workspace.
 - A Service Bus namespace with an `orders` queue and local auth disabled.
-- A Cosmos DB for NoSQL account with database `orderdb` and container `orders`.
+- A serverless Cosmos DB for NoSQL account with database `orderdb` and container `orders`, partition key `/storeId`.
 
 ### Apps
 
 | App | Ingress | Identity | Calls |
 |---|---|---|---|
-| store-front | external HTTP, target 8080 | none | order-service, product-service |
-| store-admin | external HTTP, target 8081 | none | makeline-service, order-service, product-service |
-| order-service | internal HTTP, target 3000 | system-assigned | Service Bus |
-| makeline-service | internal HTTP, target 3001 | system-assigned | Service Bus, Cosmos DB |
-| product-service | internal HTTP, target 3002 | none | |
-| virtual-customer | none | none | order-service |
-| virtual-worker | none | none | makeline-service |
+| store-front | external HTTP, target 8080 | none | order-service:3000, product-service:3002 |
+| store-admin | external HTTP, target 8081 | none | makeline-service:3001, order-service:3000, product-service:3002 |
+| order-service | internal, port 3000 | system-assigned | Service Bus |
+| makeline-service | internal, port 3001 | system-assigned | Service Bus, Cosmos DB |
+| product-service | internal, port 3002 | none | |
+| virtual-customer | none | none | order-service:3000 |
+| virtual-worker | none | none | makeline-service:3001 |
+
+Each app runs one replica at 0.25 cores and 0.5Gi: 1.75 cores and 3.5Gi in total.
+
+### Backend ports
+
+The backends keep their Kubernetes ports through an internal additional port mapping (target and exposed port 3000, 3001 or 3002). The additional mapping can't repeat the main target port, so the main ingress target port is set to 8000, where nothing listens.
 
 ### Role assignments
 
@@ -51,68 +74,71 @@ Cluster footprint (aks-inspector screenshot, Node view):
 | AKS | Container Apps |
 |---|---|
 | Nodes, node pool, node agents | Container Apps environment |
-| App routing ingress and LoadBalancer Services | External ingress on store-front and store-admin |
-| ClusterIP Services and CoreDNS | Internal ingress and built-in DNS (`http://<app-name>`) |
-| DocumentDB and RabbitMQ pods | Cosmos DB and Service Bus |
+| LoadBalancer Services | External ingress on store-front and store-admin |
+| ClusterIP Services and CoreDNS | Internal ingress with additional port mappings, built-in DNS |
+| DocumentDB and RabbitMQ StatefulSets | Cosmos DB and Service Bus |
 | 7 store Deployments | 7 container apps |
 
 ## Workload changes
 
 - Remove the DocumentDB and RabbitMQ StatefulSets, Services and Secrets, and the init container that waits for RabbitMQ.
-- order-service: set `ORDER_QUEUE_HOSTNAME` to the namespace host (`<namespace>.servicebus.windows.net`) and `ORDER_QUEUE_NAME=orders`. Leave out username and password, so the code uses `DefaultAzureCredential`.
-- makeline-service: set `USE_WORKLOAD_IDENTITY_AUTH=true`, `ORDER_QUEUE_HOSTNAME` or `AZURE_SERVICEBUS_FULLYQUALIFIEDNAMESPACE`, `ORDER_QUEUE_NAME`, `ORDER_DB_API=cosmosdbsql`, `ORDER_DB_URI` (Cosmos endpoint), `ORDER_DB_NAME`, `ORDER_DB_CONTAINER_NAME`, `ORDER_DB_PARTITION_KEY`, `ORDER_DB_PARTITION_VALUE`.
-- Service URLs lose their ports: HTTP ingress is reachable only on 443, and optionally 80. That covers `ORDER_SERVICE_URL`, `MAKELINE_SERVICE_URL` and `AI_SERVICE_URL`. The store-front and store-admin images have the backend ports built in, so they need image changes.
-- Drop the exec probes on virtual-customer and virtual-worker. Keep the HTTP and TCP probes.
-- Size per app from the fixed CPU and memory combinations. The smallest is 0.25 cores and 0.5Gi, so 7 apps need at least 1.75 cores and 3.5Gi. On AKS the store requests 22m and 662Mi.
+- order-service: set `ORDER_QUEUE_HOSTNAME` to `<namespace>.servicebus.windows.net` and `ORDER_QUEUE_NAME=orders`. Without username and password the code uses `DefaultAzureCredential`.
+- makeline-service: set `USE_WORKLOAD_IDENTITY_AUTH=true`, `ORDER_QUEUE_HOSTNAME`, `ORDER_QUEUE_NAME`, `ORDER_DB_API=cosmosdbsql`, `ORDER_DB_URI` (Cosmos endpoint), `ORDER_DB_NAME`, `ORDER_DB_CONTAINER_NAME`, `ORDER_DB_PARTITION_KEY=storeId`, `ORDER_DB_PARTITION_VALUE=pets`.
+- Service URLs stay as in aca-store.yaml (`http://order-service:3000/`, `http://makeline-service:3001`).
+- Drop the exec probes on virtual-customer and virtual-worker.
+- Images are unchanged (2.2.0).
+
+## Deploying
+
+deploy.sh creates everything in one resource group and is safe to rerun. Order: Service Bus, Cosmos DB, environment, apps, role assignments.
+
+- Environment creation took about 20 minutes on the first run.
+- Apps are applied with an ARM PUT rather than `az containerapp create --yaml`, which returned HTTP 400 for store-front.
+- On first start, both services were refused by Service Bus until their roles took effect: makeline-service for about 2 minutes, order-service for about 4 minutes, returning HTTP 500 to virtual-customer meanwhile. Both recovered without a restart.
+- Verified end to end: store-front lists products and places orders, store-admin shows the order queue, virtual-customer and virtual-worker create and process orders through Service Bus and Cosmos DB.
 
 ## Developer workflow
 
 ### Local
 
-- docker-compose.yml in the aks-store-demo repo builds all services from source and runs DocumentDB and RabbitMQ. This is the fast inner loop.
+- docker-compose.yml in the aks-store-demo repo builds all services from source and runs DocumentDB and RabbitMQ. This is the fast inner loop and works the same for both platforms.
 - To test the Azure code path, run the services locally against a shared dev Service Bus and Cosmos DB. `DefaultAzureCredential` picks up the developer's `az login`. Each developer needs the same data roles as the apps.
-- The Service Bus emulator authenticates with a static connection string, and the Cosmos DB vNext emulator doesn't enforce authentication. Neither one exercises the identity path.
+- The Service Bus emulator authenticates with a static connection string, and the Cosmos DB vNext emulator doesn't enforce authentication. Neither exercises the identity path.
 
 ### Central dev/test on Container Apps
 
-- The target above, deployed per branch or shared. This is the first place where the full combination of Service Bus, Cosmos DB and system-assigned identity runs.
-- Order of deployment: create the apps with system-assigned identity, then assign roles to each app's principal. makeline-service retries its database connection 10 times in the background.
-- Role changes can take up to about 24 hours to reach an app that has already cached its authorization data. Assign roles before the first calls, or expect a delay.
+- One shared environment, created once. At about 20 minutes per environment, per-branch environments are slow; per-branch apps or revisions in the shared environment fit better.
+- This is the first place where Service Bus, Cosmos DB and system-assigned identity run together.
+- Expect a few minutes of authorization errors after a new app's roles are assigned. Role changes on an app that already cached its authorization data can take up to about 24 hours.
 
 ## Reuse from aks-store-demo
 
-- `infra/bicep/servicebus.bicep` and `infra/bicep/cosmosdb.bicep` create the backends. Service Bus has local auth disabled. Cosmos DB supports both the NoSQL and MongoDB kinds.
-- The Helm chart confirms the env vars: `USE_WORKLOAD_IDENTITY_AUTH: "true"` on order-service and makeline-service, and `ORDER_DB_API: cosmosdbsql` on makeline-service.
-- Needs new work: an azd service definition and hooks for Container Apps. `azure.yaml` deploys to AKS through Helm only.
-- Needs changes in the reused modules:
-  - roles go to each app's system-assigned principal, not to a single user-assigned workload identity
-  - Data Sender and Data Receiver replace Data Owner
-  - Cosmos DB Built-in Data Contributor replaces the custom role
+- `infra/bicep/servicebus.bicep` and `infra/bicep/cosmosdb.bicep` create the backends. Changes needed: roles to each app's system-assigned principal instead of one user-assigned identity, Data Sender and Data Receiver instead of Data Owner, Cosmos DB Built-in Data Contributor instead of the custom role.
+- `azure.yaml` deploys to AKS through Helm only. A Container Apps path needs its own azd service definition, or deploy.sh.
 
 ## Open items
 
-- ai-service: product-service points to it, but aca-store.yaml doesn't define it.
-- The code findings are from aks-store-demo main. The image tags in aca-store.yaml may behave differently.
-- The frontend image change for portless backend URLs.
-- Whether the first revision of order-service and makeline-service starts cleanly before role assignments take effect.
+- ai-service: product-service points to it, but aca-store.yaml doesn't define it. The store runs without it.
+- Front end images that call `http://<service>` without a port, to remove the additional port mappings.
+- Why `az containerapp create --yaml` returns HTTP 400 for store-front.
 
 ## Sources
 
-- aca-store.yaml (this folder).
+- aca-store.yaml and deploy.sh (this folder).
+- runs/verification.md and runs/deploy-run*.log (this folder).
 - aks-inspector screenshot, Node view.
-- aks-store-demo repository, main branch:
+- aks-store-demo repository, tag 2.2.0 and main:
   - order-service README and `plugins/messagequeue.js`
   - makeline-service `main.go`, `consumer.go`, `cosmosdb.go`
   - store-front and store-admin `nginx.conf`
   - virtual-customer and virtual-worker `main.rs`
-  - `docker-compose.yml`, `azure.yaml`, `infra/bicep`, `charts/aks-store-demo/templates`
+  - `docker-compose.yml`, `azure.yaml`, `azd-hooks/predeploy.sh`, `infra/bicep`, `charts/aks-store-demo/templates`
 - Learn:
   - Ingress in Azure Container Apps: Protocol types, Additional TCP ports
   - Configure ingress for your app: Ingress settings
   - Communicate between container apps: Call a container app by name
   - Health probes in Azure Container Apps: Restrictions
   - Containers in Azure Container Apps: vCPU and memory allocation requirements
-  - Azure Container Apps express overview: Supported features
   - Managed identities in Azure Container Apps: Configure managed identities
   - Authenticate Azure-hosted Go apps using a system-assigned managed identity
   - Authenticate Go apps during local development using developer accounts
