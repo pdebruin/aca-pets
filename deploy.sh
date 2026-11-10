@@ -59,14 +59,19 @@ apply_app() {
   log "App $name $state"
 }
 
-# Internal HTTP ingress; other apps call http://<app-name> on port 80.
+# Internal ingress that keeps the Kubernetes contract: callers use http://<app>:<port>.
+# The main target port can't be repeated in additionalPortMappings, so it points at an unused port.
 backend_ingress() {
   cat <<EOF
     ingress:
       external: false
-      targetPort: $1
+      targetPort: 8000
       transport: http
       allowInsecure: true
+      additionalPortMappings:
+        - external: false
+          targetPort: $1
+          exposedPort: $1
 EOF
 }
 
@@ -176,7 +181,7 @@ properties:
         image: $IMAGES/virtual-customer:$TAG
         resources: { cpu: 0.25, memory: 0.5Gi }
         env:
-          - { name: ORDER_SERVICE_URL, value: "http://order-service/" }
+          - { name: ORDER_SERVICE_URL, value: "http://order-service:3000/" }
           - { name: ORDERS_PER_HOUR, value: "100" }
 EOF
 
@@ -191,7 +196,7 @@ properties:
         image: $IMAGES/virtual-worker:$TAG
         resources: { cpu: 0.25, memory: 0.5Gi }
         env:
-          - { name: MAKELINE_SERVICE_URL, value: "http://makeline-service" }
+          - { name: MAKELINE_SERVICE_URL, value: "http://makeline-service:3001" }
           - { name: ORDERS_PER_HOUR, value: "100" }
 EOF
 
