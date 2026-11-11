@@ -32,7 +32,7 @@ Workload (aca-store.yaml):
 - Front ends: store-front and store-admin, each behind a LoadBalancer Service.
 - Load generators: virtual-customer and virtual-worker.
 
-Cluster footprint (aks-inspector screenshot, Node view):
+Cluster footprint (aks-inspector, Node view, images/aks-inspector-nodes.png):
 
 - 3 nodes, 56 pods: 10 user, 19 system, 27 node agents.
 - The store is 9 pods in the pets namespace, requesting 22m CPU and 662Mi memory in total.
@@ -126,7 +126,7 @@ deploy.sh creates everything in one resource group and is safe to rerun. Order: 
 
 - aca-store.yaml and deploy.sh (this folder).
 - runs/verification.md and runs/deploy-run*.log (this folder).
-- aks-inspector screenshot, Node view.
+- images/aks-inspector-nodes.png: aks-inspector, Node view.
 - aks-store-demo repository, tag 2.2.0 and main:
   - order-service README and `plugins/messagequeue.js`
   - makeline-service `main.go`, `consumer.go`, `cosmosdb.go`

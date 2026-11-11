@@ -24,7 +24,7 @@ acns25811:
 
 Optional:
 - 6 Prometheus rule groups 
-- 1 Azure Monitor account 
+- 1 Azure Monitor workspace
 - 2 data collection endpoints 
 - 2 data collection rules 
 
@@ -37,6 +37,10 @@ MC_acns25811_aksacns25811_westeurope:
 - 5 public IP addresses
 - 2 managed identities
 
+![AKS resource group](images/aks-resource-group.png)
+
+![AKS node resource group](images/aks-node-resource-group.png)
+
 Kubernetes namespace pets, 19 objects:
 
 - 7 Deployments
@@ -44,6 +48,10 @@ Kubernetes namespace pets, 19 objects:
 - 7 Services
 - 2 Secrets
 - 1 ConfigMap
+
+The cluster as seen in aks-inspector: 3 nodes, 56 pods, of which 9 are the store.
+
+![aks-inspector node view](images/aks-inspector-nodes.png)
 
 ### ACA
 
@@ -56,6 +64,8 @@ aca-store:
 - 1 Cosmos DB account
 - 1 Service Bus namespace
 - 1 Log Analytics workspace
+
+![ACA resource group](images/aca-resource-group.png)
 
 ## Compute cost
 
