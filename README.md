@@ -19,7 +19,7 @@ Requires the Azure CLI, logged in with rights to create resources and role assig
 ./deploy.sh
 ```
 
-This creates resource group `aca-store` in westeurope (override with `RG` and `LOCATION`) with a Container Apps environment, 7 container apps, a Service Bus namespace, a Cosmos DB account and a Log Analytics workspace. The script prints the store-front and store-admin URLs. The first run takes about 20 minutes, mostly for the environment.
+This creates resource group `aca-store` in westeurope (override with `RG` and `LOCATION`) with a Container Apps environment, 7 container apps, a Service Bus namespace, a Cosmos DB account and a Log Analytics workspace. The script prints the store-front and store-admin URLs.
 
 Remove everything:
 

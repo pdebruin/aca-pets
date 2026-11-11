@@ -2,17 +2,18 @@
 
 ## Why
 
-Demonstrate the difference in developer experience for exactly the same application components on AKS and Azure Container Apps (ACA).
+Demonstrate the difference in developer experience for the same 7 application images on AKS and Azure Container Apps (ACA).
 
 ## How
 
 We took the existing pet store YAML that works on AKS (aca-store.yaml) and made the components work on ACA with a bash script with inline YAML (deploy.sh).
 
 - Both run the same 7 images: store-front, store-admin, order-service, makeline-service, product-service, virtual-customer, virtual-worker.
-- On AKS, the queue and database are RabbitMQ and DocumentDB, running in the cluster. On ACA, they are Service Bus and Cosmos DB.
-- On ACA, order-service and makeline-service use a system-assigned managed identity. There are no passwords.
+- On AKS, the queue and database are RabbitMQ and DocumentDB, running in the cluster. ACA uses Service Bus and Cosmos DB for the queue and database. AKS could use the same services.
 
 ## What
+
+On AKS, the workload runs as Kubernetes objects inside the cluster and is not visible as Azure resources. On ACA, each app is an Azure resource.
 
 ### AKS
 
@@ -49,7 +50,7 @@ Kubernetes namespace pets, 19 objects:
 - 2 Secrets
 - 1 ConfigMap
 
-The cluster as seen in aks-inspector: 3 nodes, 56 pods, of which 9 are the store.
+The cluster as seen in aks-inspector: 3 nodes and 56 pods. 9 pods are the store; the rest are system pods, node agents and ingress controllers. The cluster owner is responsible for everything running in the cluster.
 
 ![aks-inspector node view](images/aks-inspector-nodes.png)
 
@@ -65,9 +66,18 @@ aca-store:
 - 1 Service Bus namespace
 - 1 Log Analytics workspace
 
+Configuration inside the resources:
+
+- 7 container app specs (image, env vars, ingress, identity)
+- 3 role assignments
+- 1 Service Bus queue
+- 1 Cosmos DB database with 1 container
+
 ![ACA resource group](images/aca-resource-group.png)
 
 ## Compute cost
+
+AKS bills for the nodes, whatever runs on them. ACA on the consumption plan bills per app replica. For this workload: AKS about $340 a month, ACA about $200 a month.
 
 Monthly retail list price in USD, westeurope, 730 hours, no free grant. All apps are pinged continuously, so all Container Apps replicas bill at the active rate.
 

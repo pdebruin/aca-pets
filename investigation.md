@@ -2,9 +2,7 @@
 
 ## Goal
 
-Test the claim that the average developer shouldn't have to deal with networking and storage details at the AKS level. The workload is the AKS Store Demo: aca-store.yaml for AKS, deploy.sh for Container Apps. The focus is the developer workflow: run locally, then integrate in a central dev/test environment.
-
-Conclusion: the claim holds for this workload, with one exception. On Container Apps the developer deals with apps, ingress and identity, and never with nodes, pods, DNS or load balancers. The exception is service ports: the front end images call backends on `service:port`, which needs an extra port mapping per backend. Updating the images to call `http://<service>` removes it.
+Show the same workload, the AKS Store Demo, running on AKS (aca-store.yaml) and on Container Apps (deploy.sh), and what the end result looks like on each.
 
 ## Developer view: AKS vs Container Apps
 
